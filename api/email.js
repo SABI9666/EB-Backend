@@ -72,7 +72,6 @@ const EMAIL_RECIPIENT_MAP = {
 // specific events. Useful for hardcoded individuals who need visibility
 // without a dedicated role mapping.
 const STATIC_EXTRA_RECIPIENTS = {
-  'estimation.complete': ['max@edanbrook.com'],
   'proposal.created': ['max@edanbrook.com'],
   'project.submitted': ['max@edanbrook.com']
 };
@@ -1337,14 +1336,24 @@ async function sendEmailNotification(event, data) {
 // ==========================================
 // API ENDPOINT
 // ==========================================
+// Estimation is complete only when pricing is added, so the approvers get ONE
+// email: 'pricing.complete', sent by proposals.js add_pricing. The frontend also
+// fires these through /trigger, which produced duplicates, so ignore those calls.
+// ('estimation.complete' is no longer emailed at all.)
+const SENT_BY_BACKEND_EVENTS = new Set(['estimation.complete', 'pricing.complete']);
+
 emailRouter.post('/trigger', require('../middleware/auth').verifyToken, async (req, res) => {
   try {
     const { event, data } = req.body;
-    
+
     if (!event) {
       return res.status(400).json({ error: 'Event type is required' });
     }
-    
+
+    if (SENT_BY_BACKEND_EVENTS.has(event)) {
+      return res.json({ success: true, skipped: true, message: `'${event}' is sent by the backend when the action is saved` });
+    }
+
     const result = await sendEmailNotification(event, data || {});
     res.json(result);
   } catch (e) {

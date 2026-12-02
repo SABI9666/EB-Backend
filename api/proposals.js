@@ -381,20 +381,9 @@ const handler = async (req, res) => {
                         activityDetail = `Estimation added: ${tonnage} tons`;
                     }
                     
-                    try {
-                        const cooSnapshot = await db.collection('users').where('role', '==', 'coo').limit(1).get();
-                        if (!cooSnapshot.empty) {
-                            const cooEmail = cooSnapshot.docs[0].data().email;
-                            sendEmailNotification('estimation.complete', {
-                                projectName: proposal.projectName,
-                                estimatedBy: req.user.name,
-                                manhours: data.manhours,
-                                date: new Date().toLocaleDateString(),
-                                cooEmail: cooEmail
-                            }).catch(e => console.error('Email failed:', e.message));
-                        }
-                    } catch (e) { console.error('Error preparing estimation email:', e.message); }
-                    
+                    // No email here: the estimation is only complete once pricing is added.
+                    // add_pricing sends the single 'pricing.complete' email to the approvers.
+
                     await db.collection('notifications').add({
                         type: 'estimation_complete',
                         recipientRole: 'coo',
@@ -432,21 +421,18 @@ const handler = async (req, res) => {
                     };
                     activityDetail = `Pricing added: ${data.currency} ${data.quoteValue} (Project #: ${data.projectNumber}${data.quoteNumber ? ', Quote #: ' + data.quoteNumber : ''})`;
 
-                    // Notify BOTH COO and Director — either one can approve
+                    // Notify BOTH COO and Director — either one can approve.
+                    // One call is enough: sendEmailNotification emails every COO and the
+                    // director enhancer emails every Director, so don't send per approver.
                     try {
-                        const approverSnapshot = await db.collection('users').where('role', 'in', ['coo', 'director']).get();
-                        const approverEmails = approverSnapshot.docs.map(d => d.data().email).filter(Boolean);
-                        approverEmails.forEach(approverEmail => {
-                            sendEmailNotification('pricing.complete', {
-                                projectName: proposal.projectName,
-                                quoteValue: `${data.currency} ${data.quoteValue}`,
-                                projectNumber: data.projectNumber,
-                                pricedBy: req.user.name,
-                                date: new Date().toLocaleDateString(),
-                                directorEmail: approverEmail,
-                                cooEmail: approverEmail
-                            }).catch(e => console.error('Pricing email failed:', e.message));
-                        });
+                        sendEmailNotification('pricing.complete', {
+                            proposalId: id,
+                            projectName: proposal.projectName,
+                            quoteValue: `${data.currency} ${data.quoteValue}`,
+                            projectNumber: data.projectNumber,
+                            pricedBy: req.user.name,
+                            date: new Date().toLocaleDateString()
+                        }).catch(e => console.error('Pricing email failed:', e.message));
                     } catch (e) { console.error('Error preparing pricing email:', e.message); }
 
                     // In-app notifications to both COO and Director

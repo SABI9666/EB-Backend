@@ -233,6 +233,8 @@ try {
     app.use('/api/purchases', require('./api/purchases'));
     app.use('/api/purchase-projects', require('./api/purchase-projects'));
     app.use('/api/estimation-reports', require('./api/estimation-reports'));
+    // Weekly "quotes awaiting approval" digest; called by Cloud Scheduler (secret header, no user token).
+    app.use('/api/approval-reminders', require('./api/approval-reminders'));
     // Multi-company Timesheet Portal (separate product; own ts* collections).
     app.use('/api/ts-portal', require('./ts-portal'));
 
