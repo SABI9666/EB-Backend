@@ -89,6 +89,41 @@ app.get('/', (req, res) => {
     });
 });
 
+// Frontend app1.js, kept in the private Serverlive repo and bundled into the
+// image by Serverlive's deploy script (serverlive-static/app1.js).
+const path = require('path');
+const fs = require('fs');
+const APP1_PATH = path.join(__dirname, 'serverlive-static', 'app1.js');
+app.get('/app1.js', (req, res) => {
+    if (!fs.existsSync(APP1_PATH)) {
+        return res.status(404).type('text/plain').send('app1.js not bundled in this deploy');
+    }
+    res.set('Cache-Control', 'public, max-age=0, must-revalidate');
+    res.type('application/javascript');
+    res.sendFile(APP1_PATH);
+});
+
+// ============================================================
+// APP ON / OFF SWITCH  (maintenance mode)
+//   'run'  = normal operation
+//   'stop' = whole app blocked: nobody can log in or load data,
+//            everyone sees a maintenance message instead.
+// Change this one word in Serverlive, then run deploy.sh.
+// (/health stays reachable so you can still check the backend.)
+// ============================================================
+const APP_MODE = 'run';
+
+app.use((req, res, next) => {
+    if (APP_MODE === 'stop' && req.path !== '/health') {
+        return res.status(503).json({
+            success: false,
+            error: 'maintenance',
+            message: 'The application is temporarily stopped for maintenance. Please try again later.'
+        });
+    }
+    next();
+});
+
 console.log('📦 Loading API routes...');
 
 try {
